@@ -1,0 +1,15 @@
+version: "3.8"
+
+services:
+  smtp-tester:
+    build:
+      context: ./app
+      dockerfile: Dockerfile
+    container_name: sendgrid-smtp-tester
+    ports:
+      - "8888:8080"
+    restart: unless-stopped
+    environment:
+      - FLASK_ENV=production
+    # Outbound SMTP ports must be open on your host/network
+    # The app connects OUT to smtp.sendgrid.net on the selected port

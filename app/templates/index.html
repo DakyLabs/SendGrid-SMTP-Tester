@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SendGrid SMTP Tester</title>
+  <meta name="description" content="Herramienta para probar la configuración SMTP de SendGrid con diferentes puertos y llaves API." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0f1e;
+      --surface: #111827;
+      --surface2: #1a2235;
+      --border: #1f2d45;
+      --accent: #00b4d8;
+      --accent2: #0096c7;
+      --accent-glow: rgba(0, 180, 216, 0.15);
+      --success: #10b981;
+      --success-glow: rgba(16, 185, 129, 0.15);
+      --error: #ef4444;
+      --error-glow: rgba(239, 68, 68, 0.15);
+      --warning: #f59e0b;
+      --text: #e2e8f0;
+      --text-muted: #64748b;
+      --text-dim: #94a3b8;
+      --radius: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Ambient background */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -200px; left: 50%;
+      transform: translateX(-50%);
+      width: 800px; height: 500px;
+      background: radial-gradient(ellipse, rgba(0,180,216,0.08) 0%, transparent 70%);
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .container {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 40px 20px 80px;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 48px;
+    }
+    .logo {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .logo-icon {
+      width: 48px; height: 48px;
+      background: linear-gradient(135deg, var(--accent), #0077b6);
+      border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 24px;
+      box-shadow: 0 4px 20px rgba(0,180,216,0.35);
+    }
+    .logo-text { font-size: 26px; font-weight: 700; color: #fff; }
+    .logo-text span { color: var(--accent); }
+    .header-sub {
+      color: var(--text-dim);
+      font-size: 15px;
+      margin-top: 4px;
+    }
+    .badge {
+      display: inline-block;
+      background: var(--accent-glow);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 12px;
+      margin-top: 12px;
+      letter-spacing: 0.5px;
+    }
+
+    /* Cards */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 20px;
+      transition: border-color 0.2s;
+    }
+    .card:hover { border-color: #2a3d5a; }
+    .card-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .card-title::before {
+      content: '';
+      width: 3px; height: 14px;
+      background: var(--accent);
+      border-radius: 2px;
+    }
+
+    /* Form */
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    .form-grid.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+    .form-group { display: flex; flex-direction: column; gap: 6px; }
+    .form-group.full { grid-column: 1 / -1; }
+
+    label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    input, select, textarea {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.2s, box-shadow 0.2s;
+      width: 100%;
+    }
+    input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+    input[type="password"] { font-family: 'JetBrains Mono', monospace; letter-spacing: 2px; }
+    textarea { resize: vertical; min-height: 80px; }
+    select option { background: var(--surface2); }
+
+    /* Port selector */
+    .port-selector {
+      display: flex;
+      gap: 8px;
+    }
+    .port-btn {
+      flex: 1;
+      padding: 10px;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: var(--text-dim);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-align: center;
+    }
+    .port-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .port-btn.active {
+      background: var(--accent-glow);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .port-btn .port-num { font-size: 16px; font-weight: 700; display: block; }
+    .port-btn .port-type { font-size: 10px; opacity: 0.8; margin-top: 2px; display: block; }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--surface2);
+      border-radius: 10px;
+      padding: 4px;
+      margin-bottom: 24px;
+    }
+    .tab-btn {
+      flex: 1;
+      padding: 10px 16px;
+      border: none;
+      border-radius: 7px;
+      font-family: 'Inter', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.2s;
+      color: var(--text-muted);
+      background: transparent;
+    }
+    .tab-btn.active {
+      background: var(--surface);
+      color: var(--text);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+    }
+    .tab-content { display: none; }
+    .tab-content.active { display: block; }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      border: none;
+      position: relative;
+      overflow: hidden;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+      box-shadow: 0 4px 16px rgba(0,180,216,0.3);
+    }
+    .btn-primary:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(0,180,216,0.45);
+    }
+    .btn-primary:active { transform: translateY(0); }
+    .btn-secondary {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+    }
+    .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+    .btn:disabled { opacity: 0.6; cursor: not-allowed; transform: none !important; }
+    .btn-row {
+      display: flex;
+      gap: 12px;
+      margin-top: 20px;
+      flex-wrap: wrap;
+    }
+
+    /* Spinner */
+    .spinner {
+      width: 16px; height: 16px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Results */
+    .result-box {
+      margin-top: 20px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      display: none;
+    }
+    .result-box.show { display: block; animation: slideIn 0.3s ease; }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .result-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 18px;
+      font-weight: 600;
+      font-size: 14px;
+    }
+    .result-header.success { background: var(--success-glow); color: var(--success); border-bottom: 1px solid rgba(16,185,129,0.2); }
+    .result-header.error { background: var(--error-glow); color: var(--error); border-bottom: 1px solid rgba(239,68,68,0.2); }
+    .result-steps {
+      padding: 16px 18px;
+      background: var(--surface2);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .step-item {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--text-dim);
+      padding: 6px 10px;
+      border-radius: 6px;
+      background: rgba(255,255,255,0.03);
+      border-left: 2px solid var(--border);
+    }
+    .step-item.ok { border-left-color: var(--success); }
+    .step-item.err { border-left-color: var(--error); color: var(--error); }
+
+    /* Info section */
+    .info-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .info-card {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      text-align: center;
+    }
+    .info-card .label { font-size: 11px; color: var(--text-muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+    .info-card .value { font-size: 15px; font-weight: 600; color: var(--accent); font-family: 'JetBrains Mono', monospace; }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      bottom: 24px; right: 24px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 20px;
+      font-size: 13px;
+      color: var(--text);
+      box-shadow: 0 8px 30px rgba(0,0,0,0.4);
+      transform: translateY(100px);
+      opacity: 0;
+      transition: all 0.3s ease;
+      z-index: 100;
+      max-width: 320px;
+    }
+    .toast.show { transform: translateY(0); opacity: 1; }
+
+    /* Column layout */
+    .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--surface); }
+    ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+    @media (max-width: 680px) {
+      .form-grid, .form-grid.cols-3, .two-col, .info-grid { grid-template-columns: 1fr !important; }
+      .port-selector { flex-wrap: wrap; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <!-- Header -->
+  <div class="header">
+    <div class="logo">
+      <div class="logo-icon">📬</div>
+      <span class="logo-text">SendGrid <span>SMTP</span> Tester</span>
+    </div>
+    <p class="header-sub">Verifica tu API Key y configuración SMTP — smtp.sendgrid.net</p>
+    <span class="badge">▶ LIVE TEST TOOL</span>
+  </div>
+
+  <!-- Server Info -->
+  <div class="info-grid">
+    <div class="info-card">
+      <div class="label">Servidor</div>
+      <div class="value">smtp.sendgrid.net</div>
+    </div>
+    <div class="info-card">
+      <div class="label">Username</div>
+      <div class="value">apikey</div>
+    </div>
+    <div class="info-card">
+      <div class="label">Puertos</div>
+      <div class="value">25 · 587 · 465</div>
+    </div>
+  </div>
+
+  <!-- Credentials Card -->
+  <div class="card">
+    <div class="card-title">Credenciales SendGrid</div>
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="username">Username SMTP</label>
+        <input id="username" type="text" value="apikey" readonly
+               title="SendGrid siempre usa 'apikey' como username" />
+      </div>
+      <div class="form-group">
+        <label for="api_key">API Key (password SMTP)</label>
+        <input id="api_key" type="password" placeholder="SG.xxxxxxxxxxxx..." />
+      </div>
+    </div>
+  </div>
+
+  <!-- Port Selection -->
+  <div class="card">
+    <div class="card-title">Puerto de Conexión</div>
+    <div class="port-selector">
+      <div class="port-btn" onclick="selectPort(25, this)" id="port-25">
+        <span class="port-num">25</span>
+        <span class="port-type">Plain / STARTTLS</span>
+      </div>
+      <div class="port-btn active" onclick="selectPort(587, this)" id="port-587">
+        <span class="port-num">587</span>
+        <span class="port-type">STARTTLS ✓ Recomendado</span>
+      </div>
+      <div class="port-btn" onclick="selectPort(465, this)" id="port-465">
+        <span class="port-num">465</span>
+        <span class="port-type">SSL/TLS</span>
+      </div>
+    </div>
+    <input type="hidden" id="selected_port" value="587" />
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('connection', this)" id="tab-connection">
+      🔌 Probar Conexión
+    </button>
+    <button class="tab-btn" onclick="switchTab('email', this)" id="tab-email">
+      📧 Enviar Email de Prueba
+    </button>
+  </div>
+
+  <!-- Tab: Connection Test -->
+  <div class="tab-content active" id="tab-connection-content">
+    <div class="card">
+      <div class="card-title">Test de Conexión SMTP</div>
+      <p style="color:var(--text-dim);font-size:13px;margin-bottom:20px;">
+        Prueba la conexión y autenticación <strong>sin enviar ningún correo</strong>. Ideal para verificar que tu API Key es válida.
+      </p>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="testConnection()" id="btn-test-conn">
+          <span>🔍 Probar Conexión</span>
+        </button>
+        <button class="btn btn-secondary" onclick="clearResult('conn-result')">
+          ✕ Limpiar
+        </button>
+      </div>
+      <div class="result-box" id="conn-result">
+        <div class="result-header" id="conn-result-header"></div>
+        <div class="result-steps" id="conn-result-steps"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tab: Send Email -->
+  <div class="tab-content" id="tab-email-content">
+    <div class="card">
+      <div class="card-title">Configurar Email de Prueba</div>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="from_email">De (From)</label>
+          <input id="from_email" type="email" placeholder="noreply@tudominio.com" />
+        </div>
+        <div class="form-group">
+          <label for="to_email">Para (To)</label>
+          <input id="to_email" type="email" placeholder="destinatario@ejemplo.com" />
+        </div>
+        <div class="form-group full">
+          <label for="subject">Asunto</label>
+          <input id="subject" type="text" value="🧪 Test SMTP — SendGrid" />
+        </div>
+        <div class="form-group full">
+          <label for="body">Mensaje</label>
+          <textarea id="body">Este es un correo de prueba enviado desde el SendGrid SMTP Tester. Si recibes este mensaje, la configuración SMTP está funcionando correctamente.</textarea>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="sendEmail()" id="btn-send-email">
+          <span>🚀 Enviar Email</span>
+        </button>
+        <button class="btn btn-secondary" onclick="clearResult('email-result')">
+          ✕ Limpiar
+        </button>
+      </div>
+      <div class="result-box" id="email-result">
+        <div class="result-header" id="email-result-header"></div>
+        <div class="result-steps" id="email-result-steps"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Tips -->
+  <div class="card" style="margin-top:30px;">
+    <div class="card-title">💡 Guía Rápida</div>
+    <div style="display:flex;flex-direction:column;gap:10px;">
+      <div style="padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;color:var(--text-dim);border-left:3px solid var(--accent);">
+        <strong style="color:var(--text)">Username siempre es "apikey"</strong> — SendGrid requiere exactamente esta palabra como usuario SMTP, sin importar tu cuenta.
+      </div>
+      <div style="padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;color:var(--text-dim);border-left:3px solid var(--success);">
+        <strong style="color:var(--text)">Puerto 587 (STARTTLS)</strong> — Es el más compatible y recomendado. Úsalo si 465 o 25 son bloqueados por tu ISP/firewall.
+      </div>
+      <div style="padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;color:var(--text-dim);border-left:3px solid var(--warning);">
+        <strong style="color:var(--text)">Error de autenticación</strong> — Verifica que tu API Key tenga permisos de "Mail Send" en el panel de SendGrid.
+      </div>
+      <div style="padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;color:var(--text-dim);border-left:3px solid var(--error);">
+        <strong style="color:var(--text)">Timeout / Sin conexión</strong> — Tu proveedor o firewall puede estar bloqueando el puerto. Prueba con diferentes puertos.
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+  let selectedPort = 587;
+
+  function selectPort(port, el) {
+    selectedPort = port;
+    document.getElementById('selected_port').value = port;
+    document.querySelectorAll('.port-btn').forEach(b => b.classList.remove('active'));
+    el.classList.add('active');
+  }
+
+  function switchTab(tab, btn) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(`tab-${tab}-content`).classList.add('active');
+  }
+
+  function getCredentials() {
+    return {
+      username: document.getElementById('username').value,
+      api_key: document.getElementById('api_key').value,
+      port: selectedPort,
+    };
+  }
+
+  function setLoading(btnId, loading) {
+    const btn = document.getElementById(btnId);
+    if (loading) {
+      btn.disabled = true;
+      btn.innerHTML = '<div class="spinner"></div><span>Probando...</span>';
+    } else {
+      btn.disabled = false;
+    }
+  }
+
+  function renderResult(resultBoxId, headerId, stepsId, data) {
+    const box = document.getElementById(resultBoxId);
+    const header = document.getElementById(headerId);
+    const steps = document.getElementById(stepsId);
+
+    box.classList.add('show');
+    header.className = `result-header ${data.success ? 'success' : 'error'}`;
+    header.innerHTML = data.success
+      ? `✅ &nbsp;Éxito ${data.latency_ms ? `<span style="margin-left:auto;font-size:12px;opacity:0.7">${data.latency_ms}ms</span>` : ''}`
+      : `❌ &nbsp;Error: ${data.error}`;
+
+    steps.innerHTML = '';
+    (data.steps || []).forEach(s => {
+      const div = document.createElement('div');
+      const isOk = s.startsWith('✅');
+      const isErr = s.startsWith('❌');
+      div.className = `step-item ${isOk ? 'ok' : isErr ? 'err' : ''}`;
+      div.textContent = s;
+      steps.appendChild(div);
+    });
+  }
+
+  function clearResult(id) {
+    const box = document.getElementById(id);
+    box.classList.remove('show');
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 3000);
+  }
+
+  async function testConnection() {
+    const creds = getCredentials();
+    if (!creds.api_key) { showToast('⚠️ Ingresa tu API Key primero'); return; }
+
+    setLoading('btn-test-conn', true);
+    try {
+      const res = await fetch('/api/test-connection', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(creds),
+      });
+      const data = await res.json();
+      renderResult('conn-result', 'conn-result-header', 'conn-result-steps', data);
+    } catch (e) {
+      showToast('❌ Error al conectar con el servidor');
+    } finally {
+      document.getElementById('btn-test-conn').disabled = false;
+      document.getElementById('btn-test-conn').innerHTML = '<span>🔍 Probar Conexión</span>';
+    }
+  }
+
+  async function sendEmail() {
+    const creds = getCredentials();
+    const fromEmail = document.getElementById('from_email').value;
+    const toEmail = document.getElementById('to_email').value;
+    const subject = document.getElementById('subject').value;
+    const body = document.getElementById('body').value;
+
+    if (!creds.api_key) { showToast('⚠️ Ingresa tu API Key'); return; }
+    if (!fromEmail || !toEmail) { showToast('⚠️ Llena los campos de correo'); return; }
+
+    setLoading('btn-send-email', true);
+    try {
+      const res = await fetch('/api/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...creds, from_email: fromEmail, to_email: toEmail, subject, body }),
+      });
+      const data = await res.json();
+      renderResult('email-result', 'email-result-header', 'email-result-steps', data);
+      if (data.success) showToast('✅ Email enviado exitosamente');
+    } catch (e) {
+      showToast('❌ Error al conectar con el servidor');
+    } finally {
+      document.getElementById('btn-send-email').disabled = false;
+      document.getElementById('btn-send-email').innerHTML = '<span>🚀 Enviar Email</span>';
+    }
+  }
+</script>
+</body>
+</html>
