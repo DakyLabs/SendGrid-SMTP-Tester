@@ -1,77 +1,108 @@
 # SendGrid SMTP Tester 📬
 
-Herramienta web para probar tu **API Key de SendGrid** via SMTP, con soporte para los tres puertos oficiales.
+Herramienta web para probar tu **API Key de SendGrid** via SMTP y enviar correos de prueba, con soporte para los tres puertos oficiales.
 
 ## Tecnología
 - **Python 3.11** + Flask (sin dependencias pesadas, `smtplib` ya viene incluido)
 - **Docker + Docker Compose** (un solo comando para levantar)
-- Interface web moderna, dark mode
+- Interfaz web moderna, dark mode
 
 ---
 
 ## 🚀 Inicio Rápido (Docker — Recomendado)
 
-### Requisitos
+### Requisitos previos
 - [Docker Desktop](https://www.docker.com/products/docker-desktop/) instalado y corriendo
+- Una cuenta gratuita en [SendGrid](https://signup.sendgrid.com/)
 
-### 1. Iniciar la aplicación
+### 1. Clonar e iniciar
 
 ```bash
-cd sendGridSMTP
+git clone https://github.com/DakyLabs/SendGrid-SMTP-Tester.git
+cd SendGrid-SMTP-Tester
 docker compose up --build
 ```
 
 ### 2. Abrir en el navegador
 
-```
-http://localhost:8888
+👉 [http://localhost:8888](http://localhost:8888)
+
+### 3. Detener la aplicación
+
+`Ctrl+C` en la terminal, o desde otra terminal:
+
+```bash
+docker compose down
 ```
 
-### 3. Probar
+---
 
-1. Pega tu **API Key** de SendGrid (`SG.xxxx...`)
-2. Selecciona el **puerto** (recomendado: **587**)
-3. Click **"Probar Conexión"** — sin enviar correos
-4. O usa la pestaña **"Enviar Email"** para mandar un correo real
+## ✉️ Cómo enviar tu primer correo
+
+### Paso 1 — Crea tu API Key
+1. Entra a [SendGrid → Settings → API Keys](https://app.sendgrid.com/settings/api_keys)
+2. Click **Create API Key** → nombre libre → permiso **"Mail Send"** (Full Access)
+3. **Copia la key** (`SG.xxxxxxxx...`) — solo se muestra una vez
+
+### Paso 2 — Verifica un sender
+SendGrid **no permite enviar** desde correos sin verificar.
+
+1. Ve a [Sender Authentication → Single Sender Verification](https://app.sendgrid.com/settings/sender_auth/senders)
+2. Agrega tu correo (ej: `tucorreo@gmail.com`) y confirma desde tu bandeja
+
+### Paso 3 — Prueba en la app
+1. Abre [http://localhost:8888](http://localhost:8888)
+2. Pega tu **API Key** en el campo correspondiente
+3. Selecciona el **puerto** (recomendado: **587**)
+4. Click **"Probar Conexión"** para verificar que la key funcione (no envía correos)
+5. Cambia a la pestaña **"Enviar Email"**:
+   - **From:** el correo verificado en el Paso 2
+   - **To:** cualquier destinatario
+   - **Asunto / Mensaje:** lo que quieras
+6. Click **"Enviar"** ✅
 
 ---
 
 ## 🐍 Modo Local (sin Docker)
 
 ```bash
-cd app
+git clone https://github.com/DakyLabs/SendGrid-SMTP-Tester.git
+cd SendGrid-SMTP-Tester/app
 pip install flask
 python app.py
 ```
 
+Luego abre 👉 [http://localhost:8080](http://localhost:8080) *(nota: puerto **8080**, no 8888)*
+
 ---
 
-## 🔌 Puertos Soportados
+## 🔌 Puertos SMTP Soportados
 
 | Puerto | Protocolo | Recomendado |
 |--------|-----------|-------------|
 | **587** | STARTTLS | ✅ Sí |
 | **465** | SSL/TLS | ✅ Sí |
-| **25** | Plain/STARTTLS | ⚠️ Puede estar bloqueado |
+| **25** | Plain/STARTTLS | ⚠️ Casi siempre bloqueado por ISPs |
 
 ---
 
 ## ❓ Errores Comunes
 
 | Error | Causa | Solución |
-|-------|-------|---------|
-| `Authentication failed` | API Key inválida | Verifica permisos "Mail Send" |
-| `Timeout` | Puerto bloqueado | Cambia el puerto |
-| `Recipient refused` | Email no verificado | Verifica el sender en SendGrid |
+|-------|-------|----------|
+| `Authentication failed` | API Key inválida o sin permisos | Crea una nueva con permiso **Mail Send** |
+| `Timeout` | Puerto bloqueado por firewall/ISP | Prueba puerto **587** o **465** |
+| `Recipient refused` / `From address not verified` | El `From` no está verificado en SendGrid | Verifica el sender (ver Paso 2 arriba) |
+| `Connection refused` | Docker no está corriendo | Inicia Docker Desktop |
 
 ---
 
 ## 🔒 Seguridad
 
-> **Nunca compartas tu API Key.** Esta herramienta corre localmente y no almacena ningún dato.
+> **Nunca compartas ni subas tu API Key a Git.** Esta herramienta corre **localmente** en tu máquina, la key viaja solo a `smtp.sendgrid.net`, y **no se almacena nada** (ni en logs, ni en disco).
 
 ---
 
 ## 📜 Licencia
 
-Este proyecto está bajo la licencia **MIT**. Ver [LICENSE](LICENSE) para más detalles.
+MIT — ver [LICENSE](LICENSE).
