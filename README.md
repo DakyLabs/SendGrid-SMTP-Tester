@@ -69,3 +69,9 @@ python app.py
 ## 🔒 Seguridad
 
 > **Nunca compartas tu API Key.** Esta herramienta corre localmente y no almacena ningún dato.
+
+---
+
+## 📜 Licencia
+
+Este proyecto está bajo la licencia **MIT**. Ver [LICENSE](LICENSE) para más detalles.
