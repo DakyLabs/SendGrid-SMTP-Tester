@@ -24,7 +24,7 @@ docker compose up --build
 ### 2. Abrir en el navegador
 
 ```
-http://localhost:5000
+http://localhost:8888
 ```
 
 ### 3. Probar
