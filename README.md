@@ -63,7 +63,9 @@ SendGrid **no permite enviar** desde correos sin verificar.
 
 ---
 
-## 🐍 Modo Local (sin Docker)
+## 🐍 Modo Local (sin Docker) — opcional
+
+> Solo necesitas esto si **no quieres usar Docker**. Si ya usas Docker, ignora esta sección.
 
 ```bash
 git clone https://github.com/DakyLabs/SendGrid-SMTP-Tester.git
@@ -72,7 +74,18 @@ pip install flask
 python app.py
 ```
 
-Luego abre 👉 [http://localhost:8080](http://localhost:8080) *(nota: puerto **8080**, no 8888)*
+Luego abre 👉 [http://localhost:8080](http://localhost:8080)
+
+### ⚠️ ¿Por qué cambia el puerto? (8888 vs 8080)
+
+Esta es la pregunta más común. La app **siempre** corre internamente en el puerto **8080**, pero según cómo la ejecutes, el puerto que abres en el navegador cambia:
+
+| Cómo lo ejecutas | Puerto en tu navegador | Por qué |
+|---|---|---|
+| **Docker** (`docker compose up`) | **8888** | Docker mapea `8888 → 8080` (definido en [`docker-compose.yml`](docker-compose.yml)). Tú entras por el 8888, Docker reenvía al 8080 dentro del contenedor. |
+| **Python directo** (`python app.py`) | **8080** | No hay Docker en medio, Flask escucha directo en el 8080 de tu máquina. |
+
+👉 **Resumen:** si seguiste el "Inicio Rápido" con Docker, abre **8888**. Si corriste `python app.py`, abre **8080**.
 
 ---
 
