@@ -555,6 +555,12 @@
     }
   }
 
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text ?? '';
+    return div.innerHTML;
+  }
+
   function renderResult(resultBoxId, headerId, stepsId, data) {
     const box = document.getElementById(resultBoxId);
     const header = document.getElementById(headerId);
@@ -564,7 +570,7 @@
     header.className = `result-header ${data.success ? 'success' : 'error'}`;
     header.innerHTML = data.success
       ? `✅ &nbsp;Éxito ${data.latency_ms ? `<span style="margin-left:auto;font-size:12px;opacity:0.7">${data.latency_ms}ms</span>` : ''}`
-      : `❌ &nbsp;Error: ${data.error}`;
+      : `❌ &nbsp;Error: ${escapeHtml(data.error)}`;
 
     steps.innerHTML = '';
     (data.steps || []).forEach(s => {
