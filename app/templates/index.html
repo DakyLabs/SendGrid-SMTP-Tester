@@ -219,6 +219,41 @@
     .tab-content { display: none; }
     .tab-content.active { display: block; }
 
+    /* SMTP vs Web API mode (toggled by the active tab) */
+    body.mode-api .smtp-only,
+    body:not(.mode-api) .api-only { display: none; }
+    body.mode-api #api_key_group { grid-column: 1 / -1; }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      background: var(--surface2);
+      color: var(--accent);
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    /* Checkbox row */
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      cursor: pointer;
+      text-transform: none;
+      letter-spacing: 0;
+      font-size: 13px;
+      font-weight: 400;
+      color: var(--text-dim);
+    }
+    .check-row input {
+      width: 16px; height: 16px;
+      padding: 0;
+      flex-shrink: 0;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+    .check-row strong { color: var(--text); }
+
     /* Buttons */
     .btn {
       display: inline-flex;
@@ -371,12 +406,12 @@
       <div class="logo-icon">📬</div>
       <span class="logo-text">SendGrid <span>SMTP</span> Tester</span>
     </div>
-    <p class="header-sub">Verifica tu API Key y configuración SMTP — smtp.sendgrid.net</p>
+    <p class="header-sub">Verifica tu API Key vía SMTP o Web API v3 — smtp.sendgrid.net · api.sendgrid.com</p>
     <span class="badge">▶ LIVE TEST TOOL</span>
   </div>
 
   <!-- Server Info -->
-  <div class="info-grid">
+  <div class="info-grid smtp-only">
     <div class="info-card">
       <div class="label">Servidor</div>
       <div class="value">smtp.sendgrid.net</div>
@@ -390,25 +425,39 @@
       <div class="value">25 · 587 · 465</div>
     </div>
   </div>
+  <div class="info-grid api-only">
+    <div class="info-card">
+      <div class="label">Endpoint</div>
+      <div class="value">api.sendgrid.com</div>
+    </div>
+    <div class="info-card">
+      <div class="label">Auth</div>
+      <div class="value">Bearer SG.…</div>
+    </div>
+    <div class="info-card">
+      <div class="label">Puerto</div>
+      <div class="value">443 · HTTPS</div>
+    </div>
+  </div>
 
   <!-- Credentials Card -->
   <div class="card">
     <div class="card-title">Credenciales SendGrid</div>
     <div class="form-grid">
-      <div class="form-group">
+      <div class="form-group smtp-only">
         <label for="username">Username SMTP</label>
         <input id="username" type="text" value="apikey" readonly
                title="SendGrid siempre usa 'apikey' como username" />
       </div>
-      <div class="form-group">
-        <label for="api_key">API Key (password SMTP)</label>
+      <div class="form-group" id="api_key_group">
+        <label for="api_key">API Key <span class="smtp-only">(password SMTP)</span></label>
         <input id="api_key" type="password" placeholder="SG.xxxxxxxxxxxx..." />
       </div>
     </div>
   </div>
 
   <!-- Port Selection -->
-  <div class="card">
+  <div class="card smtp-only">
     <div class="card-title">Puerto de Conexión</div>
     <div class="port-selector">
       <div class="port-btn" onclick="selectPort(25, this)" id="port-25">
@@ -434,6 +483,9 @@
     </button>
     <button class="tab-btn" onclick="switchTab('email', this)" id="tab-email">
       📧 Enviar Email de Prueba
+    </button>
+    <button class="tab-btn" onclick="switchTab('api', this)" id="tab-api">
+      🌐 Web API v3
     </button>
   </div>
 
@@ -496,21 +548,95 @@
     </div>
   </div>
 
+  <!-- Tab: Web API -->
+  <div class="tab-content" id="tab-api-content">
+    <div class="card">
+      <div class="card-title">Validar API Key — Web API v3</div>
+      <p style="color:var(--text-dim);font-size:13px;margin-bottom:20px;">
+        Consulta <code>GET /v3/scopes</code> para confirmar que la key es válida y tiene el permiso <strong>mail.send</strong>, <strong>sin enviar ningún correo</strong>.
+      </p>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="testApiKey()" id="btn-api-test">
+          <span>🔍 Validar API Key</span>
+        </button>
+        <button class="btn btn-secondary" onclick="clearResult('api-test-result')">
+          ✕ Limpiar
+        </button>
+      </div>
+      <div class="result-box" id="api-test-result">
+        <div class="result-header" id="api-test-result-header"></div>
+        <div class="result-steps" id="api-test-result-steps"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Enviar Email vía Web API</div>
+      <p style="color:var(--text-dim);font-size:13px;margin-bottom:20px;">
+        Envía con <code>POST /v3/mail/send</code> por HTTPS. Mismo From verificado que usas en SMTP.
+      </p>
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="api_from_email">De (From)</label>
+          <input id="api_from_email" type="email" placeholder="noreply@tudominio.com" />
+        </div>
+        <div class="form-group">
+          <label for="api_to_email">Para (To)</label>
+          <input id="api_to_email" type="email" placeholder="destinatario@ejemplo.com" />
+        </div>
+        <div class="form-group full">
+          <label for="api_subject">Asunto</label>
+          <input id="api_subject" type="text" value="🧪 Test Web API — SendGrid" />
+        </div>
+        <div class="form-group full">
+          <label for="api_body">Mensaje</label>
+          <textarea id="api_body">Este es un correo de prueba enviado desde el SendGrid SMTP Tester usando la Web API v3. Si recibes este mensaje, la API está funcionando correctamente.</textarea>
+        </div>
+        <div class="form-group full">
+          <label class="check-row" for="api_sandbox">
+            <input id="api_sandbox" type="checkbox" />
+            <span><strong>Sandbox mode</strong> — SendGrid valida la key y el payload pero <strong>no entrega</strong> el correo</span>
+          </label>
+        </div>
+      </div>
+      <div class="btn-row">
+        <button class="btn btn-primary" onclick="sendApiEmail()" id="btn-api-send">
+          <span>🚀 Enviar vía API</span>
+        </button>
+        <button class="btn btn-secondary" onclick="clearResult('api-email-result')">
+          ✕ Limpiar
+        </button>
+      </div>
+      <div class="result-box" id="api-email-result">
+        <div class="result-header" id="api-email-result-header"></div>
+        <div class="result-steps" id="api-email-result-steps"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Tips -->
   <div class="card" style="margin-top:30px;">
     <div class="card-title">💡 Guía Rápida</div>
     <div style="display:flex;flex-direction:column;gap:10px;">
-      <div style="padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;color:var(--text-dim);border-left:3px solid var(--accent);">
+      <div class="smtp-only" style="padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;color:var(--text-dim);border-left:3px solid var(--accent);">
         <strong style="color:var(--text)">Username siempre es "apikey"</strong> — SendGrid requiere exactamente esta palabra como usuario SMTP, sin importar tu cuenta.
       </div>
-      <div style="padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;color:var(--text-dim);border-left:3px solid var(--success);">
+      <div class="smtp-only" style="padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;color:var(--text-dim);border-left:3px solid var(--success);">
         <strong style="color:var(--text)">Puerto 587 (STARTTLS)</strong> — Es el más compatible y recomendado. Úsalo si 465 o 25 son bloqueados por tu ISP/firewall.
+      </div>
+      <div class="api-only" style="padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;color:var(--text-dim);border-left:3px solid var(--accent);">
+        <strong style="color:var(--text)">Misma API Key, otro canal</strong> — La Web API usa la misma key, enviada como <code>Authorization: Bearer SG.xxx</code> por HTTPS (443). Útil si tu red bloquea los puertos SMTP.
+      </div>
+      <div class="api-only" style="padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;color:var(--text-dim);border-left:3px solid var(--success);">
+        <strong style="color:var(--text)">Sandbox mode</strong> — Úsalo para probar el request completo sin que el correo llegue a nadie. Respuesta esperada: HTTP 200 (en envío real: 202).
       </div>
       <div style="padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;color:var(--text-dim);border-left:3px solid var(--warning);">
         <strong style="color:var(--text)">Error de autenticación</strong> — Verifica que tu API Key tenga permisos de "Mail Send" en el panel de SendGrid.
       </div>
-      <div style="padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;color:var(--text-dim);border-left:3px solid var(--error);">
+      <div class="smtp-only" style="padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;color:var(--text-dim);border-left:3px solid var(--error);">
         <strong style="color:var(--text)">Timeout / Sin conexión</strong> — Tu proveedor o firewall puede estar bloqueando el puerto. Prueba con diferentes puertos.
+      </div>
+      <div class="api-only" style="padding:12px;background:var(--surface2);border-radius:8px;font-size:13px;color:var(--text-dim);border-left:3px solid var(--error);">
+        <strong style="color:var(--text)">HTTP 403 al enviar</strong> — Casi siempre el From no es un sender verificado, o la key no tiene permiso Mail Send.
       </div>
     </div>
   </div>
@@ -535,6 +661,15 @@
     document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
     btn.classList.add('active');
     document.getElementById(`tab-${tab}-content`).classList.add('active');
+    document.body.classList.toggle('mode-api', tab === 'api');
+
+    // Carry over the From/To already typed in the SMTP tab
+    if (tab === 'api') {
+      ['from_email', 'to_email'].forEach(id => {
+        const apiField = document.getElementById(`api_${id}`);
+        if (!apiField.value) apiField.value = document.getElementById(id).value;
+      });
+    }
   }
 
   function getCredentials() {
@@ -641,6 +776,56 @@
     } finally {
       document.getElementById('btn-send-email').disabled = false;
       document.getElementById('btn-send-email').innerHTML = '<span>🚀 Enviar Email</span>';
+    }
+  }
+
+  async function testApiKey() {
+    const apiKey = document.getElementById('api_key').value;
+    if (!apiKey) { showToast('⚠️ Ingresa tu API Key primero'); return; }
+
+    setLoading('btn-api-test', true);
+    try {
+      const res = await fetch('/api/webapi/test-key', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ api_key: apiKey }),
+      });
+      const data = await res.json();
+      renderResult('api-test-result', 'api-test-result-header', 'api-test-result-steps', data);
+    } catch (e) {
+      showToast('❌ Error al conectar con el servidor');
+    } finally {
+      document.getElementById('btn-api-test').disabled = false;
+      document.getElementById('btn-api-test').innerHTML = '<span>🔍 Validar API Key</span>';
+    }
+  }
+
+  async function sendApiEmail() {
+    const apiKey = document.getElementById('api_key').value;
+    const fromEmail = document.getElementById('api_from_email').value;
+    const toEmail = document.getElementById('api_to_email').value;
+    const subject = document.getElementById('api_subject').value;
+    const body = document.getElementById('api_body').value;
+    const sandbox = document.getElementById('api_sandbox').checked;
+
+    if (!apiKey) { showToast('⚠️ Ingresa tu API Key'); return; }
+    if (!fromEmail || !toEmail) { showToast('⚠️ Llena los campos de correo'); return; }
+
+    setLoading('btn-api-send', true);
+    try {
+      const res = await fetch('/api/webapi/send-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ api_key: apiKey, from_email: fromEmail, to_email: toEmail, subject, body, sandbox }),
+      });
+      const data = await res.json();
+      renderResult('api-email-result', 'api-email-result-header', 'api-email-result-steps', data);
+      if (data.success) showToast(sandbox ? '✅ Request válido (sandbox, no se envió)' : '✅ Email aceptado por SendGrid');
+    } catch (e) {
+      showToast('❌ Error al conectar con el servidor');
+    } finally {
+      document.getElementById('btn-api-send').disabled = false;
+      document.getElementById('btn-api-send').innerHTML = '<span>🚀 Enviar vía API</span>';
     }
   }
 </script>

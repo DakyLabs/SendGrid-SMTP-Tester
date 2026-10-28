@@ -7,10 +7,13 @@ from email.mime.multipart import MIMEMultipart
 from flask import Flask, render_template, request, jsonify
 import socket
 import time
+import urllib.error
+import urllib.request
 
 app = Flask(__name__)
 
 SENDGRID_HOST = "smtp.sendgrid.net"
+SENDGRID_API_URL = "https://api.sendgrid.com/v3"
 
 
 def smtp_login(server, username, password):
@@ -180,6 +183,142 @@ def send_test_email(host, port, username, password, use_ssl, use_tls,
     return result
 
 
+def sendgrid_api_request(method, path, api_key, payload=None, timeout=15):
+    """Call the SendGrid v3 Web API. Returns (status, headers, raw_body)."""
+    data = json.dumps(payload).encode() if payload is not None else None
+    req = urllib.request.Request(
+        f"{SENDGRID_API_URL}{path}",
+        data=data,
+        method=method,
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=ssl.create_default_context()) as resp:
+            return resp.status, resp.headers, resp.read()
+    except urllib.error.HTTPError as e:
+        return e.code, e.headers, e.read()
+
+
+def describe_api_error(status, raw):
+    """Turn a SendGrid error response ({"errors": [{"message": ...}]}) into one line."""
+    try:
+        messages = [e["message"] for e in json.loads(raw).get("errors", []) if e.get("message")]
+    except (ValueError, AttributeError, TypeError):
+        messages = []
+    detail = "; ".join(messages) or raw.decode(errors="replace")[:200] or "no details"
+    return f"HTTP {status} — {detail}"
+
+
+def test_api_key(api_key, timeout=15):
+    """Validate an API Key against the Web API without sending email."""
+    result = {
+        "success": False,
+        "steps": [],
+        "error": None,
+        "latency_ms": None
+    }
+
+    start = time.time()
+    try:
+        result["steps"].append(f"🌐 GET {SENDGRID_API_URL}/scopes ...")
+        status, _, raw = sendgrid_api_request("GET", "/scopes", api_key, timeout=timeout)
+        result["latency_ms"] = round((time.time() - start) * 1000)
+
+        if status == 403:
+            # Authenticated, but this key can't list its own scopes.
+            result["success"] = True
+            result["steps"].append("✅ HTTPS 403 — API Key authenticated")
+            result["steps"].append("⚠️ This key can't list its scopes. Send in sandbox mode to confirm 'mail.send'.")
+            return result
+        if status != 200:
+            result["error"] = describe_api_error(status, raw)
+            result["steps"].append(f"❌ HTTPS {status}")
+            return result
+
+        scopes = json.loads(raw).get("scopes", [])
+        result["steps"].append(f"✅ HTTPS 200 — API Key valid ({len(scopes)} scopes)")
+        if "mail.send" in scopes:
+            result["success"] = True
+            result["steps"].append("✅ 'mail.send' permission present")
+        else:
+            result["error"] = "API Key is valid but lacks the 'mail.send' permission."
+            result["steps"].append("❌ Missing 'mail.send' permission")
+        result["steps"].append(f"⏱️ Total request time: {result['latency_ms']}ms")
+
+    except TimeoutError:
+        result["error"] = f"Request timed out after {timeout}s."
+        result["steps"].append("❌ Timeout")
+    except urllib.error.URLError as e:
+        result["error"] = f"Could not reach api.sendgrid.com: {e.reason}"
+        result["steps"].append(f"❌ Network error: {e.reason}")
+    except Exception as e:
+        result["error"] = f"Unexpected error: {type(e).__name__}: {e}"
+        result["steps"].append(f"❌ Error: {e}")
+
+    return result
+
+
+def send_api_email(api_key, from_email, to_email, subject, body, sandbox, timeout=15):
+    """Send a test email via the SendGrid v3 Mail Send endpoint."""
+    result = {
+        "success": False,
+        "steps": [],
+        "error": None,
+        "message_id": None,
+        "latency_ms": None
+    }
+
+    payload = {
+        "personalizations": [{"to": [{"email": to_email}]}],
+        "from": {"email": from_email},
+        "subject": subject,
+        "content": [
+            {"type": "text/plain", "value": body},
+            {"type": "text/html", "value": render_html_email(body, "Sent via SendGrid SMTP Tester | Web API v3")},
+        ],
+    }
+    if sandbox:
+        payload["mail_settings"] = {"sandbox_mode": {"enable": True}}
+
+    start = time.time()
+    try:
+        result["steps"].append(f"📝 Payload built — From: {from_email} | To: {to_email}")
+        if sandbox:
+            result["steps"].append("🧪 Sandbox mode ON — SendGrid validates but does not deliver")
+        result["steps"].append(f"📤 POST {SENDGRID_API_URL}/mail/send ...")
+        status, headers, raw = sendgrid_api_request("POST", "/mail/send", api_key, payload, timeout)
+        result["latency_ms"] = round((time.time() - start) * 1000)
+
+        if status not in (200, 202):
+            result["error"] = describe_api_error(status, raw)
+            result["steps"].append(f"❌ HTTPS {status}")
+            return result
+
+        result["success"] = True
+        result["message_id"] = headers.get("X-Message-Id")
+        if sandbox:
+            result["steps"].append(f"✅ HTTPS {status} — Request valid, email NOT delivered (sandbox)")
+        else:
+            result["steps"].append(f"✅ HTTPS {status} Accepted — Email queued for delivery to {to_email}!")
+        if result["message_id"]:
+            result["steps"].append(f"🆔 X-Message-Id: {result['message_id']}")
+
+    except TimeoutError:
+        result["error"] = f"Request timed out after {timeout}s."
+        result["steps"].append("❌ Timeout")
+    except urllib.error.URLError as e:
+        result["error"] = f"Could not reach api.sendgrid.com: {e.reason}"
+        result["steps"].append(f"❌ Network error: {e.reason}")
+    except Exception as e:
+        result["error"] = f"{type(e).__name__}: {e}"
+        result["steps"].append(f"❌ {e}")
+
+    return result
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -221,6 +360,26 @@ def api_send_email():
         to_email=data.get("to_email", ""),
         subject=data.get("subject", "SendGrid SMTP Test"),
         body=data.get("body", "This is a test email from the SendGrid SMTP Tester."),
+    )
+    return jsonify(result)
+
+
+@app.route("/api/webapi/test-key", methods=["POST"])
+def api_webapi_test_key():
+    data = request.json
+    return jsonify(test_api_key(data.get("api_key", "")))
+
+
+@app.route("/api/webapi/send-email", methods=["POST"])
+def api_webapi_send_email():
+    data = request.json
+    result = send_api_email(
+        api_key=data.get("api_key", ""),
+        from_email=data.get("from_email", ""),
+        to_email=data.get("to_email", ""),
+        subject=data.get("subject", "SendGrid Web API Test"),
+        body=data.get("body", "This is a test email from the SendGrid SMTP Tester."),
+        sandbox=bool(data.get("sandbox", False)),
     )
     return jsonify(result)
 

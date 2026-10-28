@@ -1,9 +1,9 @@
 # SendGrid SMTP Tester 📬
 
-Herramienta web para probar tu **API Key de SendGrid** via SMTP y enviar correos de prueba, con soporte para los tres puertos oficiales.
+Herramienta web para probar tu **API Key de SendGrid** y enviar correos de prueba, por **SMTP** (los tres puertos oficiales) o por la **Web API v3** (HTTPS).
 
 ## Tecnología
-- **Python 3.11** + Flask (sin dependencias pesadas, `smtplib` ya viene incluido)
+- **Python 3.11** + Flask (sin dependencias pesadas, `smtplib` y `urllib` ya vienen incluidos)
 - **Docker + Docker Compose** (un solo comando para levantar)
 - Interfaz web moderna, dark mode
 
@@ -61,6 +61,15 @@ SendGrid **no permite enviar** desde correos sin verificar.
    - **Asunto / Mensaje:** lo que quieras
 6. Click **"Enviar"** ✅
 
+### Paso 4 — Prueba con la Web API (opcional)
+Si SMTP ya funcionó, la misma API Key sirve para la Web API v3 (`api.sendgrid.com`, HTTPS 443). Útil si tu red bloquea los puertos SMTP.
+
+1. Abre la pestaña **"🌐 Web API v3"** (el selector de puerto se oculta: no aplica)
+2. **"Validar API Key"** consulta `GET /v3/scopes` y confirma que la key tiene el permiso `mail.send`, sin enviar nada
+3. En **"Enviar Email vía Web API"** llena From/To (se copian de la pestaña SMTP si ya los escribiste)
+4. Opcional: marca **Sandbox mode** para que SendGrid valide el request **sin entregar** el correo (responde HTTP 200)
+5. Click **"Enviar vía API"** → un envío real responde **HTTP 202** y muestra el `X-Message-Id` ✅
+
 ---
 
 ## 🐍 Modo Local (sin Docker) — opcional
@@ -106,13 +115,16 @@ Esta es la pregunta más común. La app **siempre** corre internamente en el pue
 | `Authentication failed` | API Key inválida o sin permisos | Crea una nueva con permiso **Mail Send** |
 | `Timeout` | Puerto bloqueado por firewall/ISP | Prueba puerto **587** o **465** |
 | `Recipient refused` / `From address not verified` | El `From` no está verificado en SendGrid | Verifica el sender (ver Paso 2 arriba) |
-| `Connection refused` | Docker no está corriendo | Inicia Docker Desktop |
+| `Connection refused on port 25` | Tu ISP/firewall bloquea ese puerto | Usa **587** o **465** |
+| El navegador no carga `localhost:8888` | Docker no está corriendo | Inicia Docker Desktop |
+| `HTTP 401` (Web API) | API Key inválida, expirada o revocada | Revisa o recrea la key |
+| `HTTP 403` (Web API) | From no verificado o key sin permiso **Mail Send** | Verifica el sender (Paso 2) o los permisos de la key |
 
 ---
 
 ## 🔒 Seguridad
 
-> **Nunca compartas ni subas tu API Key a Git.** Esta herramienta corre **localmente** en tu máquina, la key viaja solo a `smtp.sendgrid.net`, y **no se almacena nada** (ni en logs, ni en disco).
+> **Nunca compartas ni subas tu API Key a Git.** Esta herramienta corre **localmente** en tu máquina, la key viaja solo a SendGrid (`smtp.sendgrid.net` o `api.sendgrid.com`), y **no se almacena nada** (ni en logs, ni en disco).
 
 ---
 
